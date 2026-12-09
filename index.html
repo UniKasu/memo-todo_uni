@@ -801,6 +801,68 @@
     </div>
   </div>
 
+  <!-- モーダル4-B：シークレットQRコード 2段階目パスワード認証モーダル -->
+  <div id="qrSecretAuthModal" class="hidden fixed inset-0 z-[126] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl border p-6 shadow-2xl" style="background-color: var(--bg-modal); border-color: var(--accent-color); box-shadow: 0 0 25px var(--accent-soft);">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-xl theme-accent-btn flex items-center justify-center text-sm animate-pulse">💠</span>
+          <div>
+            <h3 class="text-base font-bold">共有パスワード認証</h3>
+            <p class="text-[10px] theme-text-secondary">QRコードを表示するには共有パスワードを入力</p>
+          </div>
+        </div>
+        <button onclick="document.getElementById('qrSecretAuthModal').classList.add('hidden')" class="p-1 rounded-lg theme-text-muted hover:opacity-75">✕</button>
+      </div>
+      <form onsubmit="handleQrSecretAuthSubmit(event)" class="space-y-4">
+        <input type="password" id="qrSecretPassInput" required placeholder="共有パスワードを入力" class="w-full px-3.5 py-2.5 rounded-xl border theme-input text-sm">
+        <div id="qrSecretErrorMsg" class="hidden px-3 py-2 rounded-xl text-xs font-medium" style="background-color: var(--danger-soft); color: var(--danger-color); border: 1px solid var(--danger-color);">
+          共有パスワードが正しくありません。
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="document.getElementById('qrSecretAuthModal').classList.add('hidden')" class="px-4 py-2 rounded-xl text-xs font-medium theme-card">キャンセル</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold theme-accent-btn shadow-md">認証してQR表示</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- モーダル4-C：ネオン＆ホログラム風 シークレットQRコード表示モーダル -->
+  <div id="qrNeonDisplayModal" class="hidden fixed inset-0 z-[130] bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="relative w-full max-w-sm rounded-3xl p-[2px] overflow-hidden shadow-2xl" style="background: linear-gradient(135deg, #00f5d4, #7b2cbf, #f72585); box-shadow: 0 0 40px rgba(0, 245, 212, 0.35);">
+      <div class="rounded-[22px] p-6 text-center relative overflow-hidden" style="background-color: #0b0b12; color: #ffffff;">
+        <div class="flex items-center justify-between mb-4">
+          <span class="text-[11px] font-mono tracking-widest uppercase px-2.5 py-1 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">ACCESS GRANTED</span>
+          <button onclick="document.getElementById('qrNeonDisplayModal').classList.add('hidden')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-sm">✕</button>
+        </div>
+
+        <h3 class="text-lg font-extrabold tracking-wide bg-clip-text text-transparent bg-gradient-to-r from-cyan-300 via-purple-300 to-pink-400">
+          SECRET SHARE QR CODE
+        </h3>
+        <p class="text-[11px] text-zinc-400 mt-1 mb-5">カメラでスキャンしてワークスペースへアクセス</p>
+
+        <!-- 発光フレーム付きQRコード -->
+        <div class="relative mx-auto w-56 h-56 rounded-2xl p-3 bg-white flex items-center justify-center shadow-[0_0_30px_rgba(0,245,212,0.5)]">
+          <img id="secretNeonQrImage" src="" alt="Secret QR Code" class="w-full h-full object-contain rounded-lg">
+        </div>
+
+        <div class="mt-5 p-3 rounded-xl bg-white/5 border border-white/10 text-left space-y-1">
+          <div class="text-[10px] text-zinc-400 font-mono">TARGET URL</div>
+          <div id="secretQrTargetUrl" class="text-xs font-mono text-cyan-300 truncate">https://unikasu.github.io/memo-todo_uni/</div>
+        </div>
+
+        <div class="mt-4 flex gap-2">
+          <button onclick="copySecretQrUrl()" class="flex-1 py-2.5 rounded-xl font-bold text-xs text-black bg-gradient-to-r from-cyan-300 to-teal-300 hover:opacity-90 transition shadow-lg">
+            🔗 URLをコピー
+          </button>
+          <button onclick="document.getElementById('qrNeonDisplayModal').classList.add('hidden')" class="px-4 py-2.5 rounded-xl font-bold text-xs bg-white/10 hover:bg-white/20 text-white transition">
+            閉じる
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  
   <!-- モーダル5：隠しフォルダ（秘密のフォトアルバム） -->
   <div id="secretVaultOverlay" class="hidden fixed inset-0 z-[125] flex flex-col overflow-hidden" style="background-color: var(--bg-app);">
     <header class="px-4 sm:px-6 py-3.5 border-b theme-sidebar flex flex-wrap items-center justify-between gap-3 shadow-xs">
@@ -1566,21 +1628,57 @@
       await syncMemoToSharedCollection(memo);
     }
 
-    async function updateGeneralAccessSetting() {
-      const memo = getMemoById(contextTargetMemoId);
-      if (!memo) return;
-      if (!memo.shareSettings) {
-        memo.shareSettings = { generalAccess: 'restricted', generalRole: 'viewer', collaborators: [] };
-      }
-      const genType = document.getElementById('generalAccessTypeSelect').value;
-      const genRole = document.getElementById('generalAccessRoleSelect').value;
-      memo.shareSettings.generalAccess = genType;
-      memo.shareSettings.generalRole = genRole;
+   async function handleSecretAuthSubmit(event) {
+      event.preventDefault();
+      const input = document.getElementById('secretPassInput');
+      const err = document.getElementById('secretAuthErrorMsg');
+      const val = input.value.trim();
 
-      updateGeneralAccessUI(genType, genRole);
-      refreshEditorUI(memo);
-      saveMemos();
-      await syncMemoToSharedCollection(memo);
+      if (val === 'qr-code') {
+        closeSecretAuthModal();
+        const qrInput = document.getElementById('qrSecretPassInput');
+        qrInput.value = '';
+        document.getElementById('qrSecretErrorMsg').classList.add('hidden');
+        document.getElementById('qrSecretAuthModal').classList.remove('hidden');
+        setTimeout(() => qrInput.focus(), 80);
+        return;
+      }
+
+      if (val === SECRET_VAULT_PASS) {
+        closeSecretAuthModal();
+        await openSecretVault();
+      } else {
+        err.classList.remove('hidden');
+        input.value = '';
+        input.focus();
+      }
+    }
+
+    function handleQrSecretAuthSubmit(event) {
+      event.preventDefault();
+      const input = document.getElementById('qrSecretPassInput');
+      const err = document.getElementById('qrSecretErrorMsg');
+
+      if (input.value === SECRET_VAULT_PASS) {
+        document.getElementById('qrSecretAuthModal').classList.add('hidden');
+        const targetUrl = window.location.href.split('?')[0];
+        document.getElementById('secretQrTargetUrl').textContent = targetUrl;
+        document.getElementById('secretNeonQrImage').src =
+          `https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(targetUrl)}&color=0b0b12&bgcolor=ffffff&margin=6`;
+        document.getElementById('qrNeonDisplayModal').classList.remove('hidden');
+        showToast('シークレットQRコードを発行しました', '💠');
+      } else {
+        err.classList.remove('hidden');
+        input.value = '';
+        input.focus();
+      }
+    }
+
+    function copySecretQrUrl() {
+      const url = document.getElementById('secretQrTargetUrl').textContent;
+      navigator.clipboard.writeText(url).then(() => {
+        showToast('共有URLをコピーしました', '🔗');
+      });
     }
 
     function updateGeneralAccessUI(genType, genRole) {
@@ -3450,7 +3548,7 @@
     Object.assign(window, {
       handleLoginSubmit, lockApp, togglePasswordVisibility,
       applyTheme, updateCustomThemeColors, openSettingsModal, closeSettingsModal,
-      exportWorkspaceJson, importWorkspaceJson,
+      exportWorkspaceJson, importWorkspaceJson,handleQrSecretAuthSubmit, copySecretQrUrl,
       switchMobileTab, handleSecretLogoClick,
       openSecretAuthModal, closeSecretAuthModal, handleSecretAuthSubmit,
       closeSecretVault, handleSecretDragOver, handleSecretDragLeave, handleSecretDrop, handleSecretFileSelect,
